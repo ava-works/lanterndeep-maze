@@ -227,6 +227,16 @@ function drawKey(ctx, x, y, size, now, phase) {
   ctx.strokeStyle = "rgba(255,227,163,0.85)";
   ctx.lineWidth = 2;
   ctx.stroke();
+  ctx.strokeStyle = "rgba(255,184,77,0.9)";
+  ctx.lineWidth = size * 0.09;
+  ctx.lineCap = "round";
+  for (let ray = 0; ray < 8; ray += 1) {
+    const angle = (ray / 8) * Math.PI * 2 + now / 1400;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * size * 0.86, Math.sin(angle) * size * 0.86);
+    ctx.lineTo(Math.cos(angle) * size * 1.08, Math.sin(angle) * size * 1.08);
+    ctx.stroke();
+  }
   ctx.strokeStyle = PALETTE.gold;
   ctx.lineWidth = size * 0.19;
   ctx.beginPath();
@@ -336,6 +346,17 @@ function drawWisp(ctx, wisp, layout, now) {
   const at = cellCenter(layout, wisp.x, wisp.y);
   const tile = layout.tile;
   const bob = Math.sin(now / 260 + wisp.phase * 12) * tile * 0.07;
+  if (wisp.path && wisp.path.length > 1) {
+    for (let back = 1; back <= 3; back += 1) {
+      const cell = wisp.path[wisp.index - wisp.direction * back];
+      if (!cell) break;
+      const dot = cellCenter(layout, cell.x, cell.y);
+      ctx.fillStyle = `rgba(154,123,255,${0.34 - back * 0.09})`;
+      ctx.beginPath();
+      ctx.arc(dot.x, dot.y, tile * (0.20 - back * 0.045), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   const glow = ctx.createRadialGradient(at.x, at.y + bob, 1, at.x, at.y + bob, tile * 0.95);
   glow.addColorStop(0, "rgba(154,123,255,0.65)");
   glow.addColorStop(1, "rgba(154,123,255,0)");
@@ -473,7 +494,7 @@ function drawTopBar(ctx, game) {
   label(ctx, objective, 884, 42, 18, PALETTE.paper, "right", 700);
   for (let i = 0; i < game.spec.keys; i += 1) {
     const x = 884 - (game.spec.keys - i) * 34 + 12;
-    if (i < game.keysHeld) drawKey(ctx, x, 66, 26, 0, 0);
+    if (i < game.keysHeld) drawKey(ctx, x, 66, 15, 0, 0);
     else {
       ctx.strokeStyle = "rgba(185,201,194,0.5)";
       ctx.lineWidth = 2;
@@ -575,7 +596,8 @@ function drawSidebar(ctx, game) {
   const x = VIEW.sideX;
   const w = VIEW.sideW;
   drawMinimap(ctx, game, x, 18, w, 252);
-  statBlock(ctx, x, 282, 156, "TIME", formatTime(game.time), `par ${formatTime(game.spec.par)}`, PALETTE.goldPale);
+  const parDelta = Math.round(game.spec.par - game.time);
+  statBlock(ctx, x, 282, 156, "TIME / PAR", formatTime(game.time), `${formatTime(game.spec.par)} ${parDelta >= 0 ? "-" : "+"}${formatTime(Math.abs(parDelta))}`, parDelta >= 0 ? PALETTE.goldPale : PALETTE.coral);
   statBlock(ctx, x + 168, 282, 156, "STEPS", String(game.steps), `${game.totalSteps} total`);
   statBlock(ctx, x, 366, 156, "SCORE", String(game.score), "this run", PALETTE.teal);
   statBlock(ctx, x + 168, 366, 156, "KEYS", `${game.keysHeld} / ${game.spec.keys}`, game.keysHeld >= game.spec.keys ? "gate open" : "gate locked", PALETTE.gold);
@@ -585,13 +607,27 @@ function drawSidebar(ctx, game) {
   ctx.fillStyle = "rgba(185,201,194,0.22)";
   roundRect(ctx, x + 16, 486, w - 32, 18, 9);
   ctx.fill();
-  const oilColor = game.oil < 22 ? PALETTE.coral : PALETTE.gold;
-  ctx.fillStyle = oilColor;
+  const oilW = ((w - 32) * Math.min(100, Math.max(0, game.oil))) / 100;
   if (game.oil > 0.5) {
-    roundRect(ctx, x + 16, 486, ((w - 32) * Math.min(100, game.oil)) / 100, 18, 9);
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, x + 16, 486, oilW, 18, 9);
     ctx.fill();
+    if (game.oil < 22) {
+      ctx.fillStyle = PALETTE.coral;
+      roundRect(ctx, x + 16, 486, oilW, 18, 9);
+      ctx.fill();
+    }
   }
-  label(ctx, `Chalk marks left: ${game.chalkLeft}   ·   Wisps: ${game.wisps.length}   ·   Hits: ${game.wispHits}`, x + 16, 524, 14.5, PALETTE.paper, "left", 600);
+  ctx.strokeStyle = "rgba(7,22,28,0.55)";
+  ctx.lineWidth = 2;
+  for (let seg = 1; seg < 5; seg += 1) {
+    const segX = x + 16 + ((w - 32) * seg) / 5;
+    ctx.beginPath();
+    ctx.moveTo(segX, 487);
+    ctx.lineTo(segX, 503);
+    ctx.stroke();
+  }
+  label(ctx, `CHALK ${game.chalkLeft}/14   ·   Wisps: ${game.wisps.length}   ·   Hits: ${game.wispHits}`, x + 16, 524, 14.5, PALETTE.paper, "left", 600);
   panel(ctx, x, 552, w, 104, "rgba(16,43,51,0.94)");
   label(ctx, "GATE COMPASS", x + 16, 574, 12.5, PALETTE.muted, "left", 700);
   label(ctx, `${game.gateBearing} · ${game.gateDistance} corridors`, x + 16, 602, 21, PALETTE.goldPale, "left", 700);
@@ -643,11 +679,11 @@ function drawTitle(ctx, game, now) {
   panel(ctx, x, y, w, h, "rgba(10,32,39,0.96)");
   drawKey(ctx, x + w / 2, y + 74, 54, now, 0);
   label(ctx, "LANTERNDEEP", x + w / 2, y + 146, 64, PALETTE.goldPale, "center", 700);
-  label(ctx, "Five sunken depths. One lantern. Every gate wants its keys.", x + w / 2, y + 190, 20, PALETTE.paper, "center", 500);
+  label(ctx, "Spend oil to learn the dark. Bring back the sun-keys.", x + w / 2, y + 190, 20, PALETTE.paper, "center", 500);
   const cards = [
-    ["FIND THE SUN-KEYS", "Dead ends hide them. The golden gate stays locked until you hold them all."],
-    ["MIND THE OIL", "Your light reveals the map and burns down. Braziers refill it; dashing drinks it."],
-    ["DODGE THE WISPS", "Violet sentries patrol the halls. A touch costs 6 seconds and your place."],
+    ["KEYS LOCK THE GATE", "Dead ends hide the sun-keys. The golden gate stays locked until you hold them all."],
+    ["OIL IS DISTANCE", "Your light reveals the map and burns down. Braziers refill it; dashing drinks it."],
+    ["DIM TO SLIP PAST WISPS", "Violet sentries patrol the halls. A touch costs 6 seconds and your place."],
   ];
   cards.forEach((card, i) => {
     const cx = x + 42 + i * 238;

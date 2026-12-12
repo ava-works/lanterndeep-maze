@@ -243,7 +243,7 @@ function collectAt(now) {
       game.score += TUNING.keyScore;
       sound.key();
       if (game.keysHeld >= game.spec.keys) say("All sun-keys held — the golden gate is open!", now, 4);
-      else say(`Sun-key found (${game.keysHeld}/${game.spec.keys}). +${TUNING.keyScore}`, now, 3.2);
+      else say(`Gate locked — ${game.spec.keys - game.keysHeld} sun-key${game.spec.keys - game.keysHeld > 1 ? "s" : ""} remain${game.spec.keys - game.keysHeld > 1 ? "" : "s"}. +${TUNING.keyScore}`, now, 3.2);
     }
   }
   for (const brazier of game.level.braziers) {

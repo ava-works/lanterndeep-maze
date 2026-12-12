@@ -6,7 +6,7 @@ export function shotPlan(name) {
     cover: {
       depth: 1, seed: 12070032, phase: "playing", routeFraction: 0.55,
       keysHeld: 1, oil: 68, time: 47, steps: 84, score: 1840,
-      chalkLeft: 9, wispHits: 0, message: "One sun-key found — the gate wants one more.",
+      chalkLeft: 9, wispHits: 0, message: "Gate locked — 1 sun-key remains.",
     },
     title: {
       depth: 0, seed: 12071201, phase: "title", routeFraction: 0.3,
